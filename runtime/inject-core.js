@@ -290,8 +290,11 @@
       var css = [
         ':host { all: initial; }',
         '* { box-sizing: border-box; }',
-        '.fab { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(9,13,24,.62); color: #eef3ff; font: 16px/1 "Segoe UI Symbol", "Segoe UI", sans-serif; cursor: pointer; display: grid; place-items: center; box-shadow: 0 8px 28px rgba(0,0,0,.35); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: .58; transition: opacity .15s, transform .15s, border-color .15s; }',
+        '.fab { position: fixed; right: 16px; bottom: 16px; z-index: 2147483000; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--accent, #7cc4ff); background: rgba(9,13,24,.78); color: #eef3ff; font: 17px/1 "Segoe UI Symbol", "Segoe UI", sans-serif; cursor: pointer; display: grid; place-items: center; box-shadow: 0 0 0 3px rgba(124,196,255,.16), 0 8px 28px rgba(0,0,0,.4); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); opacity: .82; transition: opacity .15s, transform .15s, border-color .15s; }',
         '.fab:hover { opacity: 1; transform: scale(1.06); border-color: var(--accent, #7cc4ff); }',
+        '.tip { position: fixed; right: 64px; bottom: 22px; z-index: 2147483000; pointer-events: none; padding: 6px 11px; border-radius: 999px; background: rgba(9,13,24,.82); border: 1px solid rgba(255,255,255,.16); color: #eef3ff; font: 11px/1 Inter, "Microsoft YaHei", "PingFang SC", sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.35); backdrop-filter: blur(14px); transition: opacity .4s; }',
+        '.tip.gone { opacity: 0; }',
+        '.tip[hidden] { display: none; }',
         '.panel { position: fixed; right: 18px; bottom: 60px; z-index: 2147483000; width: 296px; max-height: min(78vh, 590px); overflow-y: auto; padding: 12px; border-radius: 16px; border: 1px solid rgba(255,255,255,.14); background: rgba(8,12,22,.74); color: #eef3ff; font: 12px/1.4 Inter, "Microsoft YaHei", "PingFang SC", system-ui, sans-serif; box-shadow: 0 22px 64px rgba(0,0,0,.55); backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); scrollbar-width: thin; }',
         '.panel[hidden] { display: none; }',
         '.panel::-webkit-scrollbar { width: 6px; } .panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 99px; }',
@@ -323,6 +326,7 @@
       shadow.innerHTML =
         '<style>' + css + '</style>' +
         '<button class="fab" type="button" title="Aurora Shell（Alt+Shift+A）" aria-label="打开 Aurora Shell 快捷面板">✦</button>' +
+        '<div class="tip">Aurora Dock 已就绪 · 按 Alt+Shift+A 打开</div>' +
         '<div class="panel" hidden>' +
           '<div class="head"><span class="title">AURORA SHELL</span><button class="close" type="button" aria-label="关闭">×</button></div>' +
           '<div class="label">壁纸</div><div class="presets"></div>' +
@@ -342,6 +346,12 @@
       rootEl.appendChild(host);
 
       var fab = shadow.querySelector('.fab');
+      var tip = shadow.querySelector('.tip');
+      setTimeout(function () {
+        if (!tip || tip.hidden) return;
+        tip.classList.add('gone');
+        setTimeout(function () { tip.hidden = true; }, 450);
+      }, 5000);
       var panel = shadow.querySelector('.panel');
       var closeBtn = shadow.querySelector('.close');
       var presetsEl = shadow.querySelector('.presets');
@@ -363,6 +373,7 @@
 
       function setOpen(open) {
         panel.hidden = !open;
+        if (open && tip && !tip.hidden) { tip.classList.add('gone'); tip.hidden = true; }
         fab.textContent = open ? '×' : '✦';
         fab.title = open ? '关闭 Aurora Shell 面板（Alt+Shift+A）' : 'Aurora Shell（Alt+Shift+A）';
         fab.setAttribute('aria-label', open ? '关闭 Aurora Shell 快捷面板' : '打开 Aurora Shell 快捷面板');

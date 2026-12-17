@@ -269,6 +269,9 @@ function connectTarget(target) {
       if (msg.error) c.reject(new Error(msg.error.message || 'cdp error'));
       else c.resolve(msg.result);
     } else if (msg.method === 'Page.loadEventFired') {
+      // A navigation/reload drops bindings installed on the previous document,
+      // so re-install the report binding in the fresh page context.
+      cdpSend(entry, 'Runtime.addBinding', { name: '__auroraShellReport' }).catch(() => {});
       setTimeout(() => {
         if (entry.injected && pages.get(entry.id) === entry) {
           entry.mediaKey = '';
