@@ -88,6 +88,20 @@ button, input { font-family: inherit; }
 }
 .btn-ghost:hover { background: rgb(30 38 56 / .8); color: var(--ink); }
 .btn-ghost:disabled { opacity: .5; cursor: default; }
+.btn-ghost.small { padding: 6px 9px; font-size: 12px; }
+.btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.check { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--ink-2); line-height: 1.45; cursor: pointer; }
+.check input[type="checkbox"] { width: 15px; height: 15px; margin: 2px 0 0; accent-color: var(--accent, #7cc4ff); flex: none; cursor: pointer; }
+.name-input { flex: 1; min-width: 0; background: rgba(255, 255, 255, .05); border: 1px solid var(--line); border-radius: 10px; color: var(--ink); padding: 8px 10px; font: 500 12.5px/1.2 var(--font-body); outline: none; }
+.name-input:focus { border-color: rgba(var(--accent-rgb), .65); }
+.lib-list { display: flex; flex-direction: column; gap: 6px; }
+.lib-empty { font-size: 12px; color: var(--ink-3); }
+.lib-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .09); }
+.lib-item .swatch { width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px rgba(8, 12, 22, .55); }
+.lib-name { flex: 1; min-width: 0; font-size: 12.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lib-item button { border: 0; background: rgba(255, 255, 255, .07); color: var(--ink-2); border-radius: 7px; padding: 5px 8px; font: 500 11px/1 var(--font-body); cursor: pointer; white-space: nowrap; }
+.lib-item button:hover { background: rgba(var(--accent-rgb), .25); color: var(--ink); }
+.lib-item button.del:hover { background: rgba(248, 113, 113, .25); }
 .btn-primary { background: rgba(var(--accent-rgb), .24); border-color: rgba(var(--accent-rgb), .6); color: var(--ink); }
 .btn-primary:hover { background: rgba(var(--accent-rgb), .36); }
 
@@ -265,7 +279,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
           <div class="kv-row"><span>用户配置</span><span id="kvProfile">—</span></div>
         </div>
 
-        <p class="hint">左侧整个区域就是实时壁纸预览，点击任意位置会出现涟漪、移动鼠标可以带动粒子 / Shader 光晕；这些互动在 Codex 里同样生效。</p>
+        <p class="hint">左侧整个区域就是实时壁纸预览，点击任意位置会出现涟漪、移动鼠标可以带动粒子 / Shader 光晕；这些互动在 Codex 里同样生效。注入后在 Codex 窗口按 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> 呼出快捷 Dock，<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> 切换专注模式。</p>
       </div>
     </section>
   </main>
@@ -286,6 +300,20 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     </section>
 
     <section class="sec">
+      <div class="sec-head"><span class="sec-title">我的主题</span><span class="sec-hint">保存 / 导入导出</span></div>
+      <div class="btn-row">
+        <input class="name-input" id="themeName" maxlength="40" placeholder="给当前主题起个名字…">
+        <button class="btn-ghost small" id="saveThemeBtn" type="button">保存</button>
+      </div>
+      <div class="lib-list" id="libList"><span class="lib-empty">还没有保存的主题</span></div>
+      <div class="btn-row">
+        <button class="btn-ghost small" id="exportBtn" type="button" style="flex:1">导出当前 .aurora-theme</button>
+        <button class="btn-ghost small" id="importBtn" type="button" style="flex:1">导入主题文件</button>
+        <input type="file" id="themeFileInput" accept=".json,.aurora-theme,application/json" hidden>
+      </div>
+    </section>
+
+    <section class="sec">
       <div class="sec-head"><span class="sec-title">壁纸库</span><span class="sec-hint">12 款预设</span></div>
       <div class="wall-grid" id="wallGrid"></div>
     </section>
@@ -293,6 +321,10 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     <section class="sec">
       <div class="sec-head"><span class="sec-title">配色</span><span class="sec-hint" id="palHint">极光</span></div>
       <div class="palettes" id="palettes"></div>
+      <div class="btn-row">
+        <label class="check" style="flex:1"><input type="checkbox" id="autoPaletteChk" checked> 从壁纸自动取色</label>
+        <button class="btn-ghost small" id="paletteBtn" type="button">重新取色</button>
+      </div>
     </section>
 
     <section class="sec">
@@ -313,6 +345,14 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
         <div class="field-head"><label for="speedRange">动画速度</label><output id="speedOut" for="speedRange">1.0×</output></div>
         <input id="speedRange" type="range" min="0" max="2" step="0.1" value="1">
       </div>
+      <label class="check"><input type="checkbox" id="autoDimChk" checked> 输入时自动加深遮暗（阅读增强）</label>
+      <label class="check"><input type="checkbox" id="dockChk" checked> 在 Codex 窗口内显示快捷 Dock（<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>）</label>
+    </section>
+
+    <section class="sec">
+      <div class="sec-head"><span class="sec-title">启动</span></div>
+      <label class="check"><input type="checkbox" id="autostartChk"> 登录 Windows 时自动启动并在后台注入 Codex</label>
+      <span class="hint">后台常驻无窗口；需要调整外观时从桌面「Aurora Shell」快捷方式打开控制台。Codex 已在运行时不会强制关闭它。</span>
     </section>
 
     <div class="btn-row">
@@ -358,6 +398,17 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
   var speedOut = document.getElementById('speedOut');
   var resetBtn = document.getElementById('resetBtn');
   var toastEl = document.getElementById('toast');
+  var themeNameInput = document.getElementById('themeName');
+  var saveThemeBtn = document.getElementById('saveThemeBtn');
+  var libList = document.getElementById('libList');
+  var exportBtn = document.getElementById('exportBtn');
+  var importBtn = document.getElementById('importBtn');
+  var themeFileInput = document.getElementById('themeFileInput');
+  var autoPaletteChk = document.getElementById('autoPaletteChk');
+  var paletteBtn = document.getElementById('paletteBtn');
+  var autoDimChk = document.getElementById('autoDimChk');
+  var dockChk = document.getElementById('dockChk');
+  var autostartChk = document.getElementById('autostartChk');
 
   var palettes = [
     { name: '极光', accent: '#7cc4ff', colors: ['#2563eb', '#7c3aed', '#14b8a6'] },
@@ -395,6 +446,8 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     dim: 0.22,
     glass: 0.38,
     speed: 1,
+    autoDim: true,
+    dock: true,
     media: { id: null, url: null, type: 'image', name: '' }
   };
 
@@ -411,7 +464,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     if (isNaN(n)) n = 0x7cc4ff;
     return ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255);
   }
-  function pal() { return palettes[state.palette]; }
+  function pal() { return palettes[state.palette] || { name: '自定义', colors: state.colors, accent: state.accent }; }
   function presetById(id) { for (var i = 0; i < presets.length; i++) if (presets[i].id === id) return presets[i]; return null; }
 
   var toastTimer = 0;
@@ -459,21 +512,29 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
       blur: state.blur,
       dim: state.dim,
       glass: state.glass,
+      autoDim: !!state.autoDim,
+      dock: !!state.dock,
       media: state.media.id
         ? { id: state.media.id, type: state.media.type, name: state.media.name || '' }
         : { url: state.media.url || null, type: state.media.type }
     };
   }
   var pushTimer = 0;
+  var lastThemeSig = '';
+  var lastLocalChangeAt = 0;
   function schedulePush() {
     clearTimeout(pushTimer);
     pushTimer = setTimeout(pushTheme, 140);
   }
   function pushTheme() {
+    lastLocalChangeAt = Date.now();
     var body = JSON.stringify(payload());
     fetch('/api/theme', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (!j.ok) toast('同步失败：' + (j.error || '未知错误')); })
+      .then(function (j) {
+        if (!j.ok) { toast('同步失败：' + (j.error || '未知错误')); return; }
+        lastThemeSig = JSON.stringify(j.theme);
+      })
       .catch(function () { /* server offline */ });
   }
 
@@ -482,11 +543,13 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     for (var i = 0; i < cards.length; i++) cards[i].setAttribute('aria-pressed', String(cards[i].dataset.preset === state.presetId));
     var pbtn = palettesEl.querySelectorAll('.pal');
     for (var j = 0; j < pbtn.length; j++) pbtn[j].setAttribute('aria-pressed', String(Number(pbtn[j].dataset.pal) === state.palette));
-    palHint.textContent = pal().name;
+    palHint.textContent = (state.palette >= 0 && palettes[state.palette]) ? palettes[state.palette].name : '自定义取色';
     blurRange.value = String(state.blur); blurOut.textContent = state.blur + ' px';
     dimRange.value = String(Math.round(state.dim * 100)); dimOut.textContent = Math.round(state.dim * 100) + '%';
     glassRange.value = String(Math.round(state.glass * 100)); glassOut.textContent = Math.round(state.glass * 100) + '%';
     speedRange.value = String(state.speed); speedOut.textContent = state.speed === 0 ? '暂停' : state.speed.toFixed(1) + '×';
+    autoDimChk.checked = !!state.autoDim;
+    dockChk.checked = !!state.dock;
     uploadName.textContent = state.media.name || ((state.media.id || state.media.url) ? '已载入本地素材' : '未选择文件');
   }
   function commit(reason) {
@@ -507,6 +570,249 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     commit();
     if (!silent) toast('壁纸：' + p.name);
   }
+
+  /* ---------- 从壁纸自动取色 ---------- */
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    var h = 0, s = 0, l = (mx + mn) / 2;
+    if (mx !== mn) {
+      var d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = (g - b) / d + (g < b ? 6 : 0);
+      else if (mx === g) h = (b - r) / d + 2;
+      else h = (r - g) / d + 4;
+      h *= 60;
+    }
+    return [h, s, l];
+  }
+  function hslToRgb(h, s, l) {
+    h = ((h % 360) + 360) % 360; s = clamp01(s); l = clamp01(l);
+    var c = (1 - Math.abs(2 * l - 1)) * s;
+    var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+    var m = l - c / 2;
+    var r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; }
+    else if (h < 120) { r = x; g = c; }
+    else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; }
+    else if (h < 300) { r = x; b = c; }
+    else { r = c; b = x; }
+    return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
+  }
+  function rgbToHex(r, g, b) {
+    function h2(v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }
+    return '#' + h2(r) + h2(g) + h2(b);
+  }
+  function hslToHex(h, s, l) { var c = hslToRgb(h, s, l); return rgbToHex(c[0], c[1], c[2]); }
+  function colorDistance(a, b) {
+    var dr = a.r - b.r, dg = a.g - b.g, db = a.b - b.b;
+    return Math.sqrt(dr * dr + dg * dg + db * db);
+  }
+  function analyzePixels(data) {
+    var bins = {};
+    var total = Math.floor(data.length / 4);
+    var step = Math.max(1, Math.floor(total / 1600));
+    for (var p = 0; p < total; p += step) {
+      var i = p * 4;
+      if (data[i + 3] < 128) continue;
+      var r = data[i], g = data[i + 1], b = data[i + 2];
+      var key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+      var e = bins[key];
+      if (!e) e = bins[key] = { n: 0, r: 0, g: 0, b: 0 };
+      e.n++; e.r += r; e.g += g; e.b += b;
+    }
+    var arr = [];
+    for (var k in bins) {
+      if (!Object.prototype.hasOwnProperty.call(bins, k)) continue;
+      var q = bins[k];
+      var cr = q.r / q.n, cg = q.g / q.n, cb = q.b / q.n;
+      var hsl = rgbToHsl(cr, cg, cb);
+      var score = q.n * (0.3 + hsl[1] * 1.5) * (0.45 + Math.min(hsl[2], 0.65));
+      arr.push({ r: cr, g: cg, b: cb, hsl: hsl, score: score });
+    }
+    arr.sort(function (a, b2) { return b2.score - a.score; });
+    if (!arr.length) return { colors: ['#2563eb', '#7c3aed', '#14b8a6'], accent: '#7cc4ff' };
+    var picked = [];
+    for (var j = 0; j < arr.length && picked.length < 3; j++) {
+      var ok = true;
+      for (var m = 0; m < picked.length; m++) { if (colorDistance(arr[j], picked[m]) < 68) { ok = false; break; } }
+      if (ok) picked.push(arr[j]);
+    }
+    var baseHsl = (picked[0] || arr[0]).hsl;
+    var seed = 0;
+    while (picked.length < 3) {
+      var h = baseHsl[0] + 55 * (++seed);
+      picked.push({ r: 0, g: 0, b: 0, hsl: [h, Math.max(0.5, baseHsl[1]), 0.5], score: 1 });
+    }
+    var colors = picked.map(function (c, idx) {
+      var h2 = c.hsl[0], s = Math.max(0.44, Math.min(0.86, c.hsl[1] * 1.18));
+      var l = Math.max(0.34, Math.min(0.62, c.hsl[2]));
+      if (idx === 0) l = Math.max(l, 0.44);
+      return hslToHex(h2, s, l);
+    });
+    var best = picked[0];
+    var bestVibe = -1;
+    for (var bi = 0; bi < picked.length; bi++) {
+      var hh = picked[bi].hsl;
+      var vibe = hh[1] * 0.65 + hh[2] * 0.35;
+      if (vibe > bestVibe) { bestVibe = vibe; best = picked[bi]; }
+    }
+    var accent = hslToHex(best.hsl[0], Math.max(0.55, Math.min(0.9, best.hsl[1])), Math.max(0.68, Math.min(0.8, best.hsl[2])));
+    return { colors: colors, accent: accent };
+  }
+  function drawMediaSample(src, sw, sh) {
+    var S = 48;
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
+    var ctx = c.getContext('2d', { willReadFrequently: true });
+    sw = sw || S; sh = sh || S;
+    var sc = Math.max(S / sw, S / sh);
+    var dw = sw * sc, dh = sh * sc;
+    ctx.drawImage(src, (S - dw) / 2, (S - dh) / 2, dw, dh);
+    return analyzePixels(ctx.getImageData(0, 0, S, S).data);
+  }
+  function sampleMediaColors(url, type) {
+    return new Promise(function (resolve, reject) {
+      if (type === 'video') {
+        var v = document.createElement('video');
+        v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = url;
+        var done = false;
+        function finish() {
+          if (done) return;
+          if (!v.videoWidth) return;
+          done = true;
+          try { resolve(drawMediaSample(v, v.videoWidth, v.videoHeight)); } catch (e) { reject(e); }
+          v.removeAttribute('src'); try { v.load(); } catch (e) {}
+        }
+        v.addEventListener('loadeddata', function () {
+          try { v.currentTime = Math.min(0.5, (v.duration || 1) * 0.1); } catch (e) { setTimeout(finish, 120); }
+          setTimeout(finish, 800);
+        }, { once: true });
+        v.addEventListener('seeked', finish, { once: true });
+        v.addEventListener('error', function () { if (!done) { done = true; reject(new Error('video')); } }, { once: true });
+      } else {
+        var img = new Image();
+        img.onload = function () {
+          try { resolve(drawMediaSample(img, img.naturalWidth, img.naturalHeight)); } catch (e) { reject(e); }
+        };
+        img.onerror = function () { reject(new Error('image')); };
+        img.src = url;
+      }
+    });
+  }
+  function extractPaletteFromMedia(quiet) {
+    var url = previewMediaUrl();
+    if (!url) { if (!quiet) toast('先选择或上传一张壁纸'); return; }
+    if (!quiet) toast('正在从壁纸取色…');
+    sampleMediaColors(url, state.media.type === 'video' ? 'video' : 'image').then(function (res) {
+      if (!res) { if (!quiet) toast('取色失败'); return; }
+      state.colors = res.colors;
+      state.accent = res.accent;
+      state.palette = -1;
+      state.presetId = null;
+      commit();
+      toast('已从壁纸取色');
+    }).catch(function () { toast('取色失败：无法读取这张壁纸'); });
+  }
+
+  /* ---------- 主题库（保存 / 应用 / 导入导出） ---------- */
+  function hexToRgbParts(hex) {
+    var h = String(hex || '#7cc4ff').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16); if (isNaN(n)) n = 0x7cc4ff;
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function renderLibrary(items) {
+    libList.innerHTML = '';
+    if (!items || !items.length) {
+      libList.appendChild(el('span', 'lib-empty', '还没有保存的主题'));
+      return;
+    }
+    items.forEach(function (item) {
+      var t = item.theme || {};
+      var row = el('div', 'lib-item');
+      var sw = el('span', 'swatch');
+      var cols = (t.colors && t.colors.length >= 3) ? t.colors : palettes[0].colors;
+      sw.style.background = 'conic-gradient(from 210deg, ' + cols[0] + ', ' + cols[1] + ', ' + cols[2] + ', ' + cols[0] + ')';
+      row.appendChild(sw);
+      row.appendChild(el('span', 'lib-name', item.name || '未命名主题'));
+      var applyB = el('button', '', '应用'); applyB.type = 'button'; applyB.dataset.act = 'apply'; applyB.dataset.id = item.id;
+      var delB = el('button', 'del', '删除'); delB.type = 'button'; delB.dataset.act = 'delete'; delB.dataset.id = item.id;
+      row.appendChild(applyB);
+      row.appendChild(delB);
+      libList.appendChild(row);
+    });
+  }
+  var libraryItems = [];
+  function loadLibrary() {
+    fetch('/api/library').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) { libraryItems = j.items || []; renderLibrary(libraryItems); }
+    }).catch(function () {});
+  }
+  loadLibrary();
+  libList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if (!b) return;
+    var act = b.dataset.act, id = b.dataset.id;
+    if (act === 'apply') {
+      fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'apply', id: id }) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.ok) { toast('应用失败：' + ((j && j.error) || '未知错误')); return; }
+          applyThemeFromServer(j.theme);
+          toast('已应用主题：' + ((j.item && j.item.name) || ''));
+        }).catch(function (e) { toast('请求失败：' + e.message); });
+    } else if (act === 'delete') {
+      fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'delete', id: id }) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.ok) { libraryItems = j.items || []; renderLibrary(libraryItems); toast('已删除'); }
+        }).catch(function () {});
+    }
+  });
+  saveThemeBtn.addEventListener('click', function () {
+    var name = (themeNameInput.value || '').trim();
+    fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'save', name: name }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) { toast('保存失败'); return; }
+        themeNameInput.value = '';
+        libraryItems = j.items || []; renderLibrary(libraryItems);
+        toast('已保存主题：' + (j.item && j.item.name));
+      }).catch(function (e) { toast('请求失败：' + e.message); });
+  });
+  exportBtn.addEventListener('click', function () {
+    var name = (themeNameInput.value || '').trim() || 'Aurora Theme';
+    var data = { format: 'aurora-theme', version: 1, generator: 'Aurora Shell', exportedAt: new Date().toISOString(), name: name, theme: payload() };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name.replace(/[\\/:*?"<>|]+/g, '_').slice(0, 40) + '.aurora-theme';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    toast('已导出当前主题');
+  });
+  importBtn.addEventListener('click', function () { themeFileInput.click(); });
+  themeFileInput.addEventListener('change', function () {
+    var f = themeFileInput.files && themeFileInput.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = JSON.parse(String(reader.result || '')); } catch (e) { toast('文件不是有效的 JSON'); themeFileInput.value = ''; return; }
+      var themeObj = (data && data.theme && typeof data.theme === 'object') ? data.theme : data;
+      var name = (data && data.name) ? String(data.name) : f.name.replace(/\.(aurora-theme|json)$/i, '');
+      fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'import', name: name, theme: themeObj }) })
+        .then(function (r) { return r.json(); }).then(function (j) {
+          if (!j || !j.ok) { toast('导入失败：' + ((j && j.error) || '文件格式不正确')); return; }
+          libraryItems = j.items || []; renderLibrary(libraryItems);
+          if (j.theme) applyThemeFromServer(j.theme);
+          toast('已导入主题：' + ((j.item && j.item.name) || name));
+        }).catch(function (e) { toast('导入失败：' + e.message); });
+      themeFileInput.value = '';
+    };
+    reader.onerror = function () { toast('读取文件失败'); themeFileInput.value = ''; };
+    reader.readAsText(f);
+  });
 
   /* ---------- 控件 ---------- */
   presets.forEach(function (p) {
@@ -553,6 +859,26 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     speedOut.textContent = state.speed === 0 ? '暂停' : state.speed.toFixed(1) + '×';
     commit();
   });
+  autoDimChk.addEventListener('change', function () {
+    state.autoDim = !!autoDimChk.checked;
+    commit();
+    toast(state.autoDim ? '已开启输入时自动加深遮暗' : '已关闭自动遮暗');
+  });
+  dockChk.addEventListener('change', function () {
+    state.dock = !!dockChk.checked;
+    commit();
+    toast(state.dock ? '已在 Codex 窗口内显示快捷 Dock' : '已隐藏快捷 Dock');
+  });
+  paletteBtn.addEventListener('click', function () { extractPaletteFromMedia(false); });
+  autostartChk.addEventListener('change', function () {
+    var enabled = !!autostartChk.checked;
+    fetch('/api/autostart', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: enabled }) })
+      .then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.ok) { autostartChk.checked = !enabled; toast('设置开机自启失败'); return; }
+        autostartChk.checked = !!(j.autostart && j.autostart.enabled);
+        toast(autostartChk.checked ? '已设置登录时自动启动并后台注入 Codex' : '已关闭开机自启');
+      }).catch(function (e) { autostartChk.checked = !enabled; toast('设置失败：' + e.message); });
+  });
 
   fileInput.addEventListener('change', function () {
     var f = fileInput.files && fileInput.files[0];
@@ -576,6 +902,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
       state.presetId = null;
       commit();
       toast('已载入本地素材：' + (state.media.name || '素材'));
+      if (autoPaletteChk.checked) setTimeout(function () { extractPaletteFromMedia(true); }, 150);
     }).catch(function (e) { toast('上传失败：' + e.message); });
   });
 
@@ -590,6 +917,8 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     state.dim = 0.22;
     state.glass = 0.38;
     state.speed = 1;
+    state.autoDim = true;
+    state.dock = true;
     state.media = { id: null, url: null, type: 'image', name: '' };
     fileInput.value = '';
     commit();
@@ -623,9 +952,16 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
   }
   function renderStatus(st) {
     if (!st) return;
-    if (st.theme && !currentTheme) {
-      currentTheme = st.theme;
-      applyThemeFromServer(st.theme);
+    if (st.theme) {
+      var sig = JSON.stringify(st.theme);
+      if (!currentTheme) {
+        currentTheme = st.theme; lastThemeSig = sig;
+        applyThemeFromServer(st.theme);
+      } else if (sig !== lastThemeSig && Date.now() - lastLocalChangeAt > 1200) {
+        // Theme changed from the in-app dock (or another window): adopt it.
+        currentTheme = st.theme; lastThemeSig = sig;
+        applyThemeFromServer(st.theme);
+      }
     }
     var connected = st.cdp && st.cdp.injected > 0;
     statusPill.classList.toggle('ok', connected);
@@ -647,6 +983,7 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     kvCdp.textContent = connected ? ('已注入 ' + st.cdp.injected + ' / ' + st.cdp.pages.length + ' 个页面') : (st.cdp.reachable ? '调试端口已开，等待页面' : '未连接');
     kvCdp.className = connected ? '' : 'off';
     kvProfile.textContent = st.profile || '—';
+    if (st.autostart && document.activeElement !== autostartChk) autostartChk.checked = !!st.autostart.enabled;
 
     if (st.busy) {
       cardTitle.textContent = '正在准备注入环境…';
@@ -678,6 +1015,8 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border: none;
     state.dim = (typeof t.dim === 'number') ? t.dim : 0.22;
     state.glass = (typeof t.glass === 'number') ? t.glass : 0.38;
     state.speed = (typeof t.speed === 'number') ? t.speed : 1;
+    state.autoDim = t.autoDim !== false;
+    state.dock = t.dock !== false;
     if (t.media && t.media.id) state.media = { id: t.media.id, url: null, type: t.media.type || 'image', name: t.media.name || state.media.name || '' };
     else if (t.media && t.media.url) state.media = { id: null, url: t.media.url, type: t.media.type || 'image', name: state.media.name || '' };
     else state.media = { id: null, url: null, type: 'image', name: '' };

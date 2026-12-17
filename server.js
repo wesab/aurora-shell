@@ -15,6 +15,10 @@ const WINAPPS = 'C:\\Program Files\\WindowsApps';
 const DATA_DIR = path.join(process.env.LOCALAPPDATA || os.homedir(), 'AuroraShell');
 const CODEX_RUNTIME_DIR = path.join(DATA_DIR, 'runtime', 'codex');
 const THEME_FILE = path.join(DATA_DIR, 'theme.json');
+const LIBRARY_FILE = path.join(DATA_DIR, 'library.json');
+const AUTOSTART_FILE = path.join(DATA_DIR, 'autostart.json');
+const STARTUP_DIR = path.join(process.env.APPDATA || os.homedir(), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
+const STARTUP_VBS = path.join(STARTUP_DIR, 'AuroraShellAuto.vbs');
 const MEDIA_DIR = path.join(DATA_DIR, 'media');
 const MEDIA_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.avif': 'image/avif', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.m4v': 'video/x-m4v', '.ogv': 'video/ogg' };
 const MEDIA_MAX_BYTES = 500 * 1024 * 1024;
@@ -33,6 +37,8 @@ const DEFAULT_THEME = {
   blur: 10,
   dim: 0.22,
   glass: 0.38,
+  autoDim: true,
+  dock: true,
   media: { url: null, type: 'image' }
 };
 
@@ -68,8 +74,8 @@ function saveTheme() {
     fs.writeFileSync(THEME_FILE, JSON.stringify(toSave, null, 2), 'utf8');
   } catch (e) { /* ignore */ }
 }
-function sanitizeTheme(t) {
-  const out = Object.assign({}, theme);
+function sanitizeTheme(t, base) {
+  const out = Object.assign({}, base || theme);
   if (!t || typeof t !== 'object') return out;
   const keys = ['presetId', 'palette', 'engine', 'variant', 'colors', 'accent', 'speed', 'blur', 'dim', 'glass'];
   for (const k of keys) if (t[k] !== undefined) out[k] = t[k];
@@ -78,11 +84,76 @@ function sanitizeTheme(t) {
   out.blur = Math.max(0, Math.min(40, Number(out.blur) || 0));
   out.dim = Math.max(0, Math.min(0.8, Number(out.dim) || 0));
   out.glass = Math.max(0.05, Math.min(1, Number(out.glass) || 0.38));
+  if (t.autoDim !== undefined) out.autoDim = !!t.autoDim;
+  if (t.dock !== undefined) out.dock = !!t.dock;
   if (t.media && typeof t.media === 'object') {
     if (t.media.id) out.media = { id: String(t.media.id), type: t.media.type === 'video' ? 'video' : 'image', name: String(t.media.name || '') };
     else out.media = { url: t.media.url || null, type: t.media.type === 'video' ? 'video' : 'image' };
   }
   return out;
+}
+
+/* ---------------- theme library (saved profiles) ---------------- */
+function loadLibrary() {
+  try {
+    const j = JSON.parse(fs.readFileSync(LIBRARY_FILE, 'utf8'));
+    if (Array.isArray(j)) return j;
+    if (j && Array.isArray(j.items)) return j.items;
+    return [];
+  } catch (e) { return []; }
+}
+function saveLibrary(items) {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(LIBRARY_FILE, JSON.stringify({ version: 1, items }, null, 2), 'utf8');
+  } catch (e) { /* ignore */ }
+  return items;
+}
+function snapshotTheme(src) {
+  const base = JSON.parse(JSON.stringify(DEFAULT_THEME));
+  const out = sanitizeTheme(src, base);
+  // Local media ids are fine to keep; data URLs larger than 2 MB are dropped.
+  if (out.media && out.media.url && out.media.url.length > 2 * 1024 * 1024) out.media = { url: null, type: out.media.type || 'image' };
+  return out;
+}
+function newItemId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+/* ---------------- autostart (Startup folder daemon) ---------------- */
+function loadAutostart() {
+  try {
+    const j = JSON.parse(fs.readFileSync(AUTOSTART_FILE, 'utf8'));
+    return { enabled: !!j.enabled && fs.existsSync(STARTUP_VBS) };
+  } catch (e) { return { enabled: false }; }
+}
+function buildAutostartVbs() {
+  const base = APP_DIR.replace(/"/g, '""');
+  return [
+    "' Aurora Shell background launcher (auto-start).",
+    'Option Explicit',
+    'Dim sh, fso, base, nodeExe',
+    'Set sh = CreateObject("WScript.Shell")',
+    'Set fso = CreateObject("Scripting.FileSystemObject")',
+    'base = "' + base + '"',
+    'nodeExe = base & "\\node\\node.exe"',
+    'If Not fso.FileExists(nodeExe) Then nodeExe = "node"',
+    'sh.Run "cmd /c cd /d """ & base & """ && """ & nodeExe & """ server.js", 0, False'
+  ].join('\r\n') + '\r\n';
+}
+function setAutostart(enabled) {
+  const on = !!enabled;
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(AUTOSTART_FILE, JSON.stringify({ enabled: on }, null, 2), 'utf8');
+  } catch (e) {}
+  try {
+    if (on) {
+      fs.mkdirSync(STARTUP_DIR, { recursive: true });
+      fs.writeFileSync(STARTUP_VBS, buildAutostartVbs(), 'utf8');
+    } else if (fs.existsSync(STARTUP_VBS)) {
+      fs.unlinkSync(STARTUP_VBS);
+    }
+  } catch (e) {}
+  return loadAutostart();
 }
 function findMediaPath(id) {
   if (!/^[a-z0-9]+$/i.test(String(id || ''))) return null;
@@ -95,6 +166,8 @@ function findMediaPath(id) {
 function mimeForFile(p) { return MEDIA_TYPES[path.extname(p).toLowerCase()] || 'application/octet-stream'; }
 function themeForPage() {
   return {
+    presetId: theme.presetId !== undefined ? theme.presetId : null,
+    palette: (typeof theme.palette === 'number') ? theme.palette : 0,
     engine: theme.engine,
     variant: theme.variant || '',
     colors: theme.colors,
@@ -103,6 +176,8 @@ function themeForPage() {
     blur: theme.blur,
     dim: theme.dim,
     glass: theme.glass,
+    autoDim: theme.autoDim !== false,
+    dock: theme.dock !== false,
     media: { url: (theme.media && theme.media.url) || null, type: (theme.media && theme.media.type) || 'image' }
   };
 }
@@ -196,14 +271,21 @@ function connectTarget(target) {
     } else if (msg.method === 'Page.loadEventFired') {
       setTimeout(() => {
         if (entry.injected && pages.get(entry.id) === entry) {
+          entry.mediaKey = '';
           sendMediaTo(entry).catch(() => {});
         }
       }, 900);
+    } else if (msg.method === 'Runtime.bindingCalled') {
+      if (msg.params && msg.params.name === '__auroraShellReport') {
+        handlePageReport(msg.params.payload).catch(() => {});
+      }
     }
   });
   ws.addEventListener('open', async () => {
     try {
       await cdpSend(entry, 'Page.enable');
+      // Two-way channel: the injected dock reports theme changes back to this server.
+      try { await cdpSend(entry, 'Runtime.addBinding', { name: '__auroraShellReport' }); } catch (e) {}
       const src = buildInjectSource();
       await cdpSend(entry, 'Page.addScriptToEvaluateOnNewDocument', { source: src });
       await cdpSend(entry, 'Runtime.evaluate', { expression: src, returnByValue: true });
@@ -251,8 +333,23 @@ function startPolling() {
   }, 2500);
 }
 
+/* Receive an {type:'apply', patch} message from the in-app Aurora dock. */
+async function handlePageReport(payloadRaw) {
+  let msg;
+  try { msg = JSON.parse(String(payloadRaw || '{}')); } catch (e) { return; }
+  if (!msg || msg.type !== 'apply' || !msg.patch || typeof msg.patch !== 'object') return;
+  theme = sanitizeTheme(msg.patch);
+  saveTheme();
+  await pushTheme();
+}
+
+function mediaKeyForTheme() {
+  const m = theme.media || {};
+  return m.id ? (m.id + '|' + (m.type || 'image')) : '';
+}
 async function pushTheme() {
-  const idBased = !!(theme.media && theme.media.id);
+  const mediaKey = mediaKeyForTheme();
+  const idBased = !!mediaKey;
   const pageTheme = themeForPage();
   if (idBased) delete pageTheme.media;
   const expr = 'window.__auroraShell && window.__auroraShell.apply(' + JSON.stringify(pageTheme) + ')';
@@ -262,7 +359,7 @@ async function pushTheme() {
     jobs.push((async () => {
       try {
         await cdpSend(entry, 'Runtime.evaluate', { expression: expr, returnByValue: true });
-        if (idBased) await sendMediaTo(entry);
+        if (idBased && entry.mediaKey !== mediaKey) await sendMediaTo(entry);
       } catch (e) {}
     })());
   }
@@ -292,6 +389,7 @@ async function sendMediaTo(entry) {
     fs.closeSync(fd);
   }
   await cdpSend(entry, 'Runtime.evaluate', { expression: 'window.__auroraShell && window.__auroraShell.endMedia()' });
+  entry.mediaKey = mediaKeyForTheme();
 }
 
 /* ---------------- launch / stop ---------------- */
@@ -432,6 +530,8 @@ async function status() {
     busy: launchState.busy,
     message: launchState.message,
     error: launchState.error,
+    autostart: loadAutostart(),
+    libraryCount: loadLibrary().length,
     theme
   };
 }
@@ -560,6 +660,60 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/reload') {
       return sendJson(res, 200, { ok: true, status: await reloadInjection() });
     }
+    if (p === '/api/library' && req.method === 'GET') {
+      const items = loadLibrary();
+      return sendJson(res, 200, { ok: true, items });
+    }
+    if (p === '/api/library' && req.method === 'POST') {
+      const raw = await readBody(req, 10 * 1024 * 1024).catch(() => '{}');
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (e) { return sendJson(res, 400, { ok: false, error: 'bad json' }); }
+      const action = body.action;
+      let items = loadLibrary();
+      if (action === 'save') {
+        const name = String(body.name || '').trim().slice(0, 60) || ('主题 ' + new Date().toLocaleString('zh-CN'));
+        const item = { id: newItemId(), name, createdAt: new Date().toISOString(), theme: snapshotTheme(theme) };
+        items.unshift(item);
+        if (items.length > 60) items = items.slice(0, 60);
+        saveLibrary(items);
+        return sendJson(res, 200, { ok: true, item, items });
+      }
+      if (action === 'apply') {
+        const item = items.find(x => x.id === body.id);
+        if (!item) return sendJson(res, 404, { ok: false, error: '主题不存在' });
+        theme = snapshotTheme(item.theme);
+        saveTheme();
+        await pushTheme();
+        return sendJson(res, 200, { ok: true, theme, item });
+      }
+      if (action === 'import') {
+        const src = (body.theme && typeof body.theme === 'object') ? body.theme : body;
+        if (!src || typeof src !== 'object' || !src.engine) return sendJson(res, 400, { ok: false, error: '不是有效的 Aurora 主题文件' });
+        const name = String(body.name || src.name || '').trim().slice(0, 60) || '导入的主题';
+        const sanitized = snapshotTheme(src);
+        const item = { id: newItemId(), name, createdAt: new Date().toISOString(), theme: sanitized };
+        items.unshift(item);
+        if (items.length > 60) items = items.slice(0, 60);
+        saveLibrary(items);
+        theme = sanitized;
+        saveTheme();
+        await pushTheme();
+        return sendJson(res, 200, { ok: true, item, items, theme });
+      }
+      if (action === 'delete') {
+        items = items.filter(x => x.id !== body.id);
+        saveLibrary(items);
+        return sendJson(res, 200, { ok: true, items });
+      }
+      return sendJson(res, 400, { ok: false, error: 'unknown action' });
+    }
+    if (p === '/api/autostart' && req.method === 'POST') {
+      const raw = await readBody(req, 64 * 1024).catch(() => '{}');
+      let body = {};
+      try { body = JSON.parse(raw || '{}'); } catch (e) {}
+      const autostart = setAutostart(!!body.enabled);
+      return sendJson(res, 200, { ok: true, autostart });
+    }
     if (req.method === 'POST' && p === '/api/theme') {
       const raw = await readBody(req, 45 * 1024 * 1024);
       let body; try { body = JSON.parse(raw || '{}'); } catch (e) { return sendJson(res, 400, { ok: false, error: 'bad json' }); }
@@ -590,4 +744,9 @@ server.listen(WEB_PORT, '127.0.0.1', () => {
   console.log('[aurora] control panel: http://127.0.0.1:' + WEB_PORT + '  (CDP port ' + CDP_PORT + ')');
   startPolling();
   syncNow();
+  // Auto-start mode: when launched from the Windows Startup folder, attach to or
+  // start Codex in injection mode in the background.
+  if (loadAutostart().enabled) {
+    setTimeout(() => { launchCodex(false).catch(() => {}); }, 2500);
+  }
 });

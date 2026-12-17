@@ -6,6 +6,10 @@ $desktop = [Environment]::GetFolderPath('Desktop')
 $shortcut = Join-Path $desktop 'Aurora Shell.lnk'
 if (Test-Path $shortcut) { Remove-Item $shortcut -Force }
 
+# remove auto-start entry (Startup folder background launcher)
+$startupVbs = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup\AuroraShellAuto.vbs'
+if (Test-Path $startupVbs) { Remove-Item $startupVbs -Force }
+
 # stop server (bundled node under Programs\AuroraShell), injected Codex copy and the Edge app window
 $instPrefix = $installed.TrimEnd('\') + '\'
 $dataPrefix = (Join-Path $data 'runtime').TrimEnd('\') + '\'
